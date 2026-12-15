@@ -1,6 +1,8 @@
 package ssatr.device;
 
+import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * TASK PERIODIC, cu perioada T = periodMs: fiecare job citește senzorul și
@@ -19,7 +21,7 @@ public class PeriodicTelemetryTask implements Runnable {
 
     // volatile: sunt citite aici, dar modificate de taskul aperiodic (alt thread)
     private volatile long periodMs = 2000;
-    private volatile double threshold = 28.0;
+    private volatile double threshold = 30.0;
 
     public PeriodicTelemetryTask(String deviceId, TemperatureSensor sensor, MqttConnection mqtt,
                                  BlockingQueue<Double> alarmEvents) {
@@ -47,6 +49,40 @@ public class PeriodicTelemetryTask implements Runnable {
         //
         // periodMs se poate schimba în timpul rulării (comanda SET_INTERVAL),
         // deci citiți-l la fiecare job.
+
+        long next = System.nanoTime();
+
+        while (!Thread.currentThread().isInterrupted()) {
+            long currentPeriodMs = periodMs;
+
+            long remaining = next - System.nanoTime();
+
+            if(remaining > 0){
+                try {
+                    TimeUnit.NANOSECONDS.sleep(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+
+            double temperature = sensor.read();
+
+            System.out.println("Temperatura citita: " + temperature);
+
+            long timestamp = System.currentTimeMillis();
+
+            String message = String.format(Locale.US,"%s;%d;%.2f", deviceId, timestamp, temperature);
+
+            mqtt.publish(Config.telemetryTopic(deviceId), message);
+
+            if(temperature > threshold){
+                alarmEvents.offer(temperature);
+            }
+
+            next += TimeUnit.MILLISECONDS.toNanos(currentPeriodMs);
+        }
+
     }
 
     public void setPeriodMs(long periodMs) {

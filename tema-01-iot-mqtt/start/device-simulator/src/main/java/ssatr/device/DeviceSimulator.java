@@ -17,30 +17,30 @@ import java.util.concurrent.LinkedBlockingQueue;
  *                                |
  *                            commands ---(commands)--> AperiodicCommandTask ---> status
  */
-public class DeviceSimulator {
+    public class DeviceSimulator {
 
-    public static void main(String[] args) throws Exception {
-        String deviceId = args.length > 0 ? args[0] : "device-1";
-        System.out.println("Pornire simulator pentru " + deviceId);
+        public static void main(String[] args) throws Exception {
+            String deviceId = args.length > 0 ? args[0] : "device-2";
+            System.out.println("Pornire simulator pentru " + deviceId);
 
-        TemperatureSensor sensor = new TemperatureSensor();
+            TemperatureSensor sensor = new TemperatureSensor();
 
-        MqttConnection mqtt = new MqttConnection(Config.STUDENT + "-" + deviceId);
-        mqtt.connect();
+            MqttConnection mqtt = new MqttConnection(Config.STUDENT + "-" + deviceId);
+            mqtt.connect();
 
-        // cozile prin care comunică taskurile
-        BlockingQueue<Double> alarmEvents = new LinkedBlockingQueue<>();
-        BlockingQueue<String> commands = new LinkedBlockingQueue<>();
+            // cozile prin care comunică taskurile
+            BlockingQueue<Double> alarmEvents = new LinkedBlockingQueue<>();
+            BlockingQueue<String> commands = new LinkedBlockingQueue<>();
 
-        // comenzile primite pe MQTT ajung direct în coada commands
-        mqtt.subscribe(Config.commandTopic(deviceId), commands);
+            // comenzile primite pe MQTT ajung direct în coada commands
+            mqtt.subscribe(Config.commandTopic(deviceId), commands);
 
-        PeriodicTelemetryTask periodic = new PeriodicTelemetryTask(deviceId, sensor, mqtt, alarmEvents);
-        SporadicAlarmTask sporadic = new SporadicAlarmTask(deviceId, mqtt, alarmEvents);
-        AperiodicCommandTask aperiodic = new AperiodicCommandTask(deviceId, sensor, mqtt, commands, periodic);
+            PeriodicTelemetryTask periodic = new PeriodicTelemetryTask(deviceId, sensor, mqtt, alarmEvents);
+            SporadicAlarmTask sporadic = new SporadicAlarmTask(deviceId, mqtt, alarmEvents, periodic);
+            AperiodicCommandTask aperiodic = new AperiodicCommandTask(deviceId, sensor, mqtt, commands, periodic);
 
-        new Thread(periodic, "periodic").start();
-        new Thread(sporadic, "sporadic").start();
-        new Thread(aperiodic, "aperiodic").start();
+            new Thread(periodic, "periodic").start();
+            new Thread(sporadic, "sporadic").start();
+            new Thread(aperiodic, "aperiodic").start();
+        }
     }
-}

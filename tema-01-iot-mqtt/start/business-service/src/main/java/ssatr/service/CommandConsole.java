@@ -48,7 +48,17 @@ public class CommandConsole implements Runnable {
         //   ("device-1 SET_INTERVAL 1000" -> "device-1" și "SET_INTERVAL 1000")
         //   și publicați comanda pe Config.commandTopic(deviceId).
         //   Afișați un mesaj de eroare dacă linia nu are formatul corect.
-        System.out.println("(trimiterea comenzilor neimplementată): " + line);
+        String[] parts = line.trim().split(" ", 2);
+
+        if (parts.length != 2) {
+            System.err.println("Format invalid. Folosește: <deviceId> <COMANDA> [parametru]");
+            return;
+        }
+
+        String deviceId = parts[0];
+        String command = parts[1];
+
+        mqtt.publish(Config.commandTopic(deviceId), command);
     }
 
     private void printHelp() {

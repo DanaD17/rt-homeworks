@@ -1,5 +1,6 @@
 package ssatr.device;
 
+import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 
 /**
@@ -46,5 +47,113 @@ public class AperiodicCommandTask implements Runnable {
         //     oprească taskul: publicați "ERROR <motiv>"
         //
         // Vezi exemplul exemple/01-taskuri/.../AperiodicTaskExample.java
+
+        while(!Thread.currentThread().isInterrupted()) {
+
+            String command;
+                try {
+                    command = commands.take();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+
+            String response;
+
+            try {
+                String[] parts = command.split(" ");
+
+                String commandName = parts[0].toUpperCase(Locale.ROOT);
+
+                switch (commandName) {
+
+                     case "SET_INTERVAL":
+                        if (parts.length != 2) {
+                            throw new IllegalArgumentException(
+                                    "SET_INTERVAL necesita un parametru."
+                            );
+                        }
+
+                        long interval = Long.parseLong(parts[1]);
+
+                        if (interval <= 0) {
+                            throw new IllegalArgumentException(
+                                    "Intervalul trebuie sa fie pozitiv."
+                            );
+                        }
+
+                        periodic.setPeriodMs(interval);
+
+                        response = "OK INTERVAL " + interval;
+                        break;
+
+                    case "SET_THRESHOLD":
+                        if (parts.length != 2) {
+                            throw new IllegalArgumentException(
+                                    "SET_THRESHOLD necesita un parametru."
+                            );
+                        }
+
+                        double threshold = Double.parseDouble(parts[1]);
+
+                        if (!Double.isFinite(threshold)) {
+                            throw new IllegalArgumentException(
+                                    "Pragul trebuie sa fie un numar finit."
+                            );
+                        }
+
+                        periodic.setThreshold(threshold);
+
+                        response = "OK THRESHOLD " + threshold;
+                        break;
+
+                    case "RESET":
+                        if (parts.length != 1) {
+                            throw new IllegalArgumentException(
+                                    "RESET nu accepta parametri."
+                            );
+                        }
+
+                        sensor.reset();
+
+                        response = "OK RESET";
+                        break;
+
+                    case "STATUS":
+                        if (parts.length != 1) {
+                            throw new IllegalArgumentException(
+                                    "STATUS nu accepta parametri."
+                            );
+                        }
+
+                        response = String.format(
+                                Locale.US,
+                                "OK STATUS interval=%d threshold=%.2f",
+                                periodic.getPeriodMs(),
+                                periodic.getThreshold()
+                        );
+                        break;
+
+                    default:
+                        throw new IllegalArgumentException(
+                                "Comanda necunoscuta: " + commandName
+                        );
+                }
+
+            } catch (IllegalArgumentException e) {
+                response = "ERROR " + e.getMessage();
+            }
+
+            System.out.println("Raspuns comanda: " + response);
+
+            String payload = deviceId + ";" + System.currentTimeMillis() + ";" + response;
+
+            mqtt.publish(
+                    Config.statusTopic(deviceId),
+                    payload
+            );
+        }
+
     }
 }
+
